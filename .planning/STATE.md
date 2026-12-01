@@ -85,6 +85,7 @@ Usuário confirmou reprodução básica na TCL. Duração, seek, áudio/legendas
 
 | # | Description | Date | Commit | Directory |
 |---|---|---|---|---|
+| 261201-ovv | Analisar frontend e planejar admin/biblioteca mobile e PWA Android (somente plano) | 2026-12-01 | ver histórico Git | [plano mobile PWA](./quick/261201-ovv-analisar-frontend-admin-e-biblioteca-e-c/) |
 | 20261116-tela-list | Separar gestão de biblioteca na tela /list | 2026-11-16 | ver histórico Git | [tela-list](./quick/20261116-tela-list/) |
 | 20261116-remover-https | Remover HTTPS e restaurar operação HTTP | 2026-11-16 | ver histórico Git | [remover-https](./quick/20261116-remover-https/) |
 | 20261116-https-local | Preparar certificado e HTTPS local para teste PC/TV | 2026-11-16 | ver histórico Git | [https-local](./quick/20261116-https-local/) |
