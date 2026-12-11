@@ -266,7 +266,7 @@ app.MapPost("/admin/api/media", (RegisterMedia input) =>
     return Results.Ok(new { ok = true });
     }
 });
-app.MapGet("/health/live", () => Results.Ok(new { status = "ok", stage = "qbittorrent-automation", version = "0.3.0" }));
+app.MapGet("/health/live", () => Results.Ok(new { status = "ok", stage = "qbittorrent-automation", version = "0.3.1" }));
 
 var addon = app.MapGroup("/a/{token}").AddEndpointFilter(async (context, next) =>
 {
@@ -275,7 +275,7 @@ var addon = app.MapGroup("/a/{token}").AddEndpointFilter(async (context, next) =
 });
 addon.MapGet("/manifest.json", () => Results.Json(new
 {
-    id = "local.c4k.probe", version = "0.3.0", name = "C4K — biblioteca local",
+    id = "local.c4k.probe", version = "0.3.1", name = "C4K — biblioteca local",
     description = "Arquivos completos no PC e automação de downloads pelo qBittorrent.",
     types = new[] { "movie", "series" },
     resources = new object[] { "catalog", new { name = "meta", types = new[] { "movie", "series" }, idPrefixes = new[] { "tt", "c4k:" } },

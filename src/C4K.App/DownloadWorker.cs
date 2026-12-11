@@ -133,13 +133,22 @@ public sealed class DownloadWorker(Repository repository, MediaFiles files, Auto
         var progress = target.GetProperty("progress").GetDouble();
         var state = torrent.GetProperty("state").GetString()!;
         if (state is "error" or "missingFiles" or "unknown") throw new InvalidOperationException("qBittorrent informou erro no torrent. Confira disco e arquivo.");
-        repository.SaveDownload(job with { Progress = progress, Error = null });
+        const string repairError = "Arquivo concluído ausente ou com tamanho divergente. Verificação solicitada ao qBittorrent; aguardando reparo.";
+        repository.SaveDownload(job with { Progress = progress, Error = job.Error == repairError ? repairError : null });
         if (progress < 1 && state == "stoppedDL")
             await qbit.Post("torrents/start", new() { ["hashes"] = job.Hash! }, ct);
         if (progress < 1 || torrent.GetProperty("amount_left").GetInt64() != 0 || state.Contains("checking", StringComparison.OrdinalIgnoreCase) || state == "moving") return;
         var name = target.GetProperty("name").GetString()!;
         var path = files.Resolve(name);
-        if (path is null || new FileInfo(path).Length != target.GetProperty("size").GetInt64()) return;
+        if (path is null || new FileInfo(path).Length != target.GetProperty("size").GetInt64())
+        {
+            if (job.Error != repairError)
+            {
+                await qbit.Post("torrents/recheck", new() { ["hashes"] = job.Hash! }, ct);
+                repository.SaveDownload(job with { Progress = progress, Error = repairError });
+            }
+            return;
+        }
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read)) { }
         var parts = job.Request.VideoId.Split(':');
         repository.Register(new(Guid.NewGuid().ToString("N"), job.Request.Type, parts[0], job.Request.VideoId,

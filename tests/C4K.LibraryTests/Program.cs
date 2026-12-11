@@ -116,9 +116,17 @@ await File.WriteAllBytesAsync(Path.Combine(downloadRoot,"video.mp4"), [1,2,3,4])
 await downloadWorker.Process(durable, client, CancellationToken.None);
 Check(downloads.Media().Count == 0, "Arquivo movendo não publicado");
 handler.Moving = false;
+await File.WriteAllBytesAsync(Path.Combine(downloadRoot,"video.mp4"), [1,2,3]);
+await downloadWorker.Process(durable, client, CancellationToken.None);
+durable = downloads.Downloads().Single(j=>j.Id==queued.Id);
+Check(downloads.Media().Count == 0 && durable.Error is not null, "Tamanho divergente não publica e informa recuperação");
+await downloadWorker.Process(durable, client, CancellationToken.None);
+Check(handler.Commands.Count(c=>c.Contains("/recheck?")) == 1, "Divergência solicita uma verificação sem repetir a cada ciclo");
+await File.WriteAllBytesAsync(Path.Combine(downloadRoot,"video.mp4"), [1,2,3,4]);
 await downloadWorker.Process(durable, client, CancellationToken.None);
 Check(downloads.Media().Single().FileName == "video.mp4" && Directory.GetFiles(downloadRoot).Length == 1, "Publica arquivo original sem cópia");
 Check(downloads.Downloads().Single(j=>j.Id==queued.Id).State == "Ready", "Conclusão persistida");
+Check(downloads.Downloads().Single(j=>j.Id==queued.Id).Error is null, "Recuperação limpa diagnóstico");
 Check(mediaFiles.Resolve("../source.mp4") is null, "Traversal de publicação recusado");
 var video = downloads.Media().Single();
 await File.WriteAllBytesAsync(Path.Combine(downloadRoot, "other.mp4"), [5,6,7,8]);
