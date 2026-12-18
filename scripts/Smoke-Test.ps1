@@ -59,6 +59,22 @@ function Wait-App {
 $appProcess = $null
 try {
     $appProcess = Start-App; Wait-App
+    $pwa = Request 'GET' "$admin/admin/pwa/manifest.webmanifest"
+    Check ($pwa.Status -eq 200 -and $pwa.ContentHeaders.ContentType.MediaType -eq 'application/manifest+json') 'PWA manifest MIME'
+    $manifest = $pwa.Body | ConvertFrom-Json
+    Check ($manifest.id -eq '/admin/' -and $manifest.start_url -eq '/admin/' -and $manifest.display -eq 'standalone' -and $manifest.scope -eq '/') 'PWA identity and navigation scope'
+    foreach ($icon in $manifest.icons) {
+        $iconResponse = Request 'GET' "$admin$($icon.src)"
+        Check ($iconResponse.Status -eq 200 -and $iconResponse.ContentHeaders.ContentType.MediaType -eq 'image/png' -and [BitConverter]::ToString($iconResponse.Bytes[0..7]) -eq '89-50-4E-47-0D-0A-1A-0A') "PWA icon $($icon.sizes)"
+    }
+    foreach ($page in @('/admin/', '/list')) {
+        $panel = Request 'GET' "$admin$page"
+        Check ($panel.Body.Contains('rel="manifest"') -and $panel.Body.Contains('/admin/pwa/install.js')) "PWA integration $page"
+    }
+    foreach ($asset in @('manifest.webmanifest', 'install.js', 'icon-192.png', 'icon-512.png')) {
+        Check ((Request 'GET' "$admin/admin/pwa/$asset").Status -eq 200) "PWA local asset $asset"
+        Check ((Request 'GET' "$addon/admin/pwa/$asset").Status -eq 404) "PWA LAN isolation $asset"
+    }
     $auth = @{ 'X-C4K-Admin'='1' }
     Check ((Request 'GET' "$admin/admin/").Status -eq 200) 'Painel loopback'
     $panel = Request 'GET' "$admin/admin/"

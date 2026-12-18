@@ -103,6 +103,8 @@ Usuário confirmou reprodução básica na TCL. Duração, seek, áudio/legendas
 | 261124-q17 | Iniciar preparo de episódios na reprodução | 2026-11-24 | 68f60a6 | [261124-q17-iniciar-preparo-de-episodios-no-player](./quick/261124-q17-iniciar-preparo-de-episodios-no-player/) |
 | 261125-me4 | Registrar revisão arquitetural e recomendações de design | 2026-11-25 | be4414d | [261125-me4-revisao-arquitetural-e-boas-praticas](./quick/261125-me4-revisao-arquitetural-e-boas-praticas/) |
 
+| 261218-gwv | Persistir plano PWA e implementar instalação local no PC | 2026-12-18 | ver histórico Git | [pwa](./quick/261218-gwv-persistir-plano-pwa-e-implementar-instal/) |
+
 ## Session Continuity
 
 Last session: 2026-11-25T19:07:38.244Z
