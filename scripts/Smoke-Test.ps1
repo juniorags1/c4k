@@ -71,7 +71,12 @@ try {
         $panel = Request 'GET' "$admin$page"
         Check ($panel.Body.Contains('rel="manifest"') -and $panel.Body.Contains('/admin/pwa/install.js')) "PWA integration $page"
     }
-    foreach ($asset in @('manifest.webmanifest', 'install.js', 'app.js', 'app.css', 'icon-192.png', 'icon-512.png')) {
+    $worker = Request 'GET' "$admin/admin/pwa/sw.js"
+    Check ($worker.Headers.GetValues('Service-Worker-Allowed') -contains '/') 'PWA worker covers library route'
+    Check (!$worker.Body.Contains('__C4K_UI_VERSION__') -and $worker.Body.Contains('c4k-ui-')) 'PWA worker content version'
+    $outdated = Request 'POST' "$admin/admin/api/downloads" @{} @{'X-C4K-Admin'='1';'X-C4K-UI-Version'='outdated'}
+    Check ($outdated.Status -eq 409) 'PWA stale UI cannot mutate server state'
+    foreach ($asset in @('manifest.webmanifest', 'install.js', 'app.js', 'app.css', 'sw.js', 'icon-192.png', 'icon-512.png')) {
         Check ((Request 'GET' "$admin/admin/pwa/$asset").Status -eq 200) "PWA local asset $asset"
         Check ((Request 'GET' "$addon/admin/pwa/$asset").Status -eq 404) "PWA LAN isolation $asset"
     }

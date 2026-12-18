@@ -107,6 +107,8 @@ Usuário confirmou reprodução básica na TCL. Duração, seek, áudio/legendas
 
 | 261218-mgo | PWA etapa 2: interface responsiva e conexão; publicada | 2026-12-18 | ver histórico Git | [pwa-etapa2](./quick/261218-mgo-pwa-etapa-2-interface-responsiva-navegac/) |
 
+| 261218-nf9 | PWA etapa 3: cache e atualização controlada; publicada | 2026-12-18 | ver histórico Git | [pwa-etapa3](./quick/261218-nf9-pwa-etapa-3-cache-da-interface-e-atualiz/) |
+
 ## Session Continuity
 
 Last session: 2026-11-25T19:07:38.244Z

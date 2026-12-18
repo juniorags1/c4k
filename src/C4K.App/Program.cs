@@ -50,6 +50,14 @@ builder.Services.AddRateLimiter(options =>
     { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 var app = builder.Build();
+var uiFiles = new[] { "LibraryPanel.html", "LibraryList.html" }
+    .Concat(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Pwa")).OrderBy(p => p, StringComparer.Ordinal))
+    .Select(p => Path.IsPathRooted(p) ? p : Path.Combine(AppContext.BaseDirectory, p));
+using var uiHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+foreach (var file in uiFiles) uiHash.AppendData(File.ReadAllBytes(file));
+var uiVersion = Convert.ToHexString(uiHash.GetHashAndReset())[..16];
+string Panel(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file))
+    .Replace("</head>", $"<meta name=\"c4k-ui-version\" content=\"{uiVersion}\"></head>");
 app.Use(async (context, next) =>
 {
     // Reescrita interna, sem redirect: recursos continuam sob a base curta no cliente.
@@ -65,9 +73,17 @@ app.Use(async (context, next) =>
         if (context.Connection.LocalPort != adminPort || context.Connection.RemoteIpAddress is not { } ip ||
             !IPAddress.IsLoopback(ip) || host is not ("localhost" or "127.0.0.1"))
         { context.Response.StatusCode = 404; return; }
+        context.Response.Headers["X-C4K-UI-Version"] = uiVersion;
         if (path.StartsWithSegments("/admin/api"))
         {
             if (context.Request.Headers["X-C4K-Admin"] != "1") { context.Response.StatusCode = 403; return; }
+            var clientVersion = context.Request.Headers["X-C4K-UI-Version"].ToString();
+            if (context.Request.Method != "GET" && clientVersion.Length > 0 && clientVersion != uiVersion)
+            {
+                context.Response.StatusCode = 409;
+                await context.Response.WriteAsJsonAsync(new { error = "Atualize o aplicativo antes de continuar." });
+                return;
+            }
             var origin = context.Request.Headers.Origin.ToString();
             if (origin.Length > 0 && origin != $"http://{context.Request.Host}") { context.Response.StatusCode = 403; return; }
         }
@@ -93,7 +109,13 @@ app.Use(async (context, next) =>
 app.UseRouting(); // Resolver a rota após expandir o alias curto.
 app.UseRateLimiter();
 app.MapGet("/", () => Results.Redirect("/admin/"));
-app.MapGet("/admin/", () => Results.Content(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "LibraryPanel.html")), "text/html; charset=utf-8"));
+app.MapGet("/admin/", () => Results.Content(Panel("LibraryPanel.html"), "text/html; charset=utf-8"));
+app.MapGet("/admin/pwa/sw.js", (HttpContext context) =>
+{
+    context.Response.Headers["Service-Worker-Allowed"] = "/";
+    return Results.Content(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Pwa", "sw.js"))
+        .Replace("__C4K_UI_VERSION__", uiVersion), "text/javascript");
+});
 app.MapGet("/admin/pwa/manifest.webmanifest", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "manifest.webmanifest"), "application/manifest+json"));
 app.MapGet("/admin/pwa/install.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "install.js"), "text/javascript"));
 app.MapGet("/admin/pwa/app.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "app.js"), "text/javascript"));
@@ -101,7 +123,7 @@ app.MapGet("/admin/pwa/app.css", () => Results.File(Path.Combine(AppContext.Base
 app.MapGet("/admin/pwa/icon-{size:int}.png", (int size) => size is 192 or 512
     ? Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", $"icon-{size}.png"), "image/png")
     : Results.NotFound());
-app.MapGet("/list", () => Results.Content(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "LibraryList.html")), "text/html; charset=utf-8"));
+app.MapGet("/list", () => Results.Content(Panel("LibraryList.html"), "text/html; charset=utf-8"));
 app.MapGet("/admin/api/library", () =>
 {
     var items = repository.Media().Select(m =>
