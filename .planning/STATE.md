@@ -3,9 +3,9 @@ gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Preparar episódios a partir de fontes
 status: in_progress
-stopped_at: Relatório arquitetural registrado para revisão futura
-last_updated: "2026-11-25T19:07:38.451Z"
-last_activity: 2026-11-16
+stopped_at: PWA móvel publicada; aguarda confiança TLS e instalação no Android físico
+last_updated: "2026-12-18T20:20:00Z"
+last_activity: 2026-12-18
 last_activity_desc: biblioteca local 0.2 entregue; 65 checks HTTP e 7 de recuperação aprovados.
 state_head: be4414de083db2cdf33b80f7efb9032fcb38926b
 progress:
@@ -109,10 +109,12 @@ Usuário confirmou reprodução básica na TCL. Duração, seek, áudio/legendas
 
 | 261218-nf9 | PWA etapa 3: cache e atualização controlada; publicada | 2026-12-18 | ver histórico Git | [pwa-etapa3](./quick/261218-nf9-pwa-etapa-3-cache-da-interface-e-atualiz/) |
 
+| 261218-nmk | PWA etapa 4: HTTPS e sessões LAN publicados; UAT Android pendente | 2026-12-18 | ver histórico Git | [pwa-etapa4](./quick/261218-nmk-pwa-etapa-4-acesso-lan-com-https-pareame/) |
+
 ## Session Continuity
 
-Last session: 2026-11-25T19:07:38.244Z
-Stopped at: Relatório arquitetural registrado para revisão futura
+Last session: 2026-12-18
+Stopped at: PWA móvel publicada; UAT Android pendente
 Resume file: None
 
 

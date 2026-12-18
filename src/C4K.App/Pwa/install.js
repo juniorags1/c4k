@@ -6,6 +6,7 @@
   title.textContent = 'C4K como aplicativo';
   const hint = document.createElement('p');
   hint.textContent = 'No Edge ou Chrome deste PC, use o menu do navegador e escolha instalar este site como aplicativo. Abra sempre pelo mesmo endereço (localhost ou 127.0.0.1). O servidor C4K precisa estar em execução.';
+  if (location.protocol === 'https:') hint.textContent = 'No Chrome do Android, abra o menu e escolha Instalar aplicativo ou Adicionar à tela inicial. O certificado deve estar confiável e o PC ligado na mesma rede.';
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = 'Instalar C4K';

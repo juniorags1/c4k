@@ -1,6 +1,7 @@
 const VERSION = '__C4K_UI_VERSION__';
 const CACHE = 'c4k-ui-' + VERSION;
 const SHELL = ['/admin/', '/list', '/admin/pwa/app.js', '/admin/pwa/app.css',
+  '/admin/pwa/mobile.js',
   '/admin/pwa/install.js', '/admin/pwa/manifest.webmanifest',
   '/admin/pwa/icon-192.png', '/admin/pwa/icon-512.png'];
 self.addEventListener('install', event => {

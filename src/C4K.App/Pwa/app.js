@@ -75,12 +75,13 @@
     retry.hidden = connected;
   };
   window.c4kApi = async (url, method = 'GET', body) => {
+    const csrf = window.c4kMobileSession ? await window.c4kMobileSession() : null;
     if (method !== 'GET' && stale) throw Error('Atualize o aplicativo antes de continuar.');
     let response;
     try {
       if (method !== 'GET') mutations++;
       response = await fetch('/admin/api/' + url, {
-        method, headers: { 'X-C4K-Admin': '1', ...(uiVersion ? { 'X-C4K-UI-Version': uiVersion } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        method, headers: { 'X-C4K-Admin': '1', ...(csrf ? { 'X-C4K-CSRF': csrf } : {}), ...(uiVersion ? { 'X-C4K-UI-Version': uiVersion } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
         ...(method === 'GET' ? { signal: AbortSignal.timeout(12000) } : {})
       });
@@ -88,6 +89,10 @@
       window.c4kConnection(false);
       throw Error(method === 'GET' ? 'Não foi possível atualizar. Tente novamente quando o servidor estiver disponível.' : 'Conexão interrompida. Confira o resultado antes de repetir a ação.');
     } finally { if (method !== 'GET') mutations--; }
+    if (response.status === 401) {
+      location.replace('/admin/pair');
+      throw Error('Sessão encerrada. Faça o pareamento novamente.');
+    }
     if (response.headers.get('X-C4K-UI-Version') && response.headers.get('X-C4K-UI-Version') !== uiVersion) {
       stale = true;
       showUpdate();

@@ -26,6 +26,13 @@ if (addonPort == adminPort || addonPort is < 1024 or > 65535 || adminPort is < 1
 var networkPath = Path.Combine(dataDir, "network.json");
 var savedAddress = File.Exists(networkPath) ? JsonSerializer.Deserialize<NetworkSettings>(File.ReadAllText(networkPath))?.PublicUrl : null;
 var publicUrl = AppSettings.PublicUrl(addonPort, savedAddress);
+var mobileTls = MobileTls.Load(dataDir);
+if (mobileTls is not null && (mobileTls.Port == addonPort || mobileTls.Port == adminPort))
+    throw new InvalidOperationException("A porta HTTPS móvel deve ser diferente das portas existentes.");
+using var mobileCertificate = mobileTls?.Certificate();
+var mobile = new MobileAccess(dataDir);
+bool LocalAdmin(HttpContext c) => c.Connection.LocalPort == adminPort && c.Connection.RemoteIpAddress is { } ip
+    && IPAddress.IsLoopback(ip) && c.Request.Host.Host is "localhost" or "127.0.0.1";
 string ManifestUrl() => $"{publicUrl}/{settings.AddonToken[..10]}/manifest.json";
 string DesktopManifestUrl() => $"http://127.0.0.1:{addonPort}/{settings.AddonToken[..10]}/manifest.json";
 var pairingGate = new object();
@@ -41,6 +48,7 @@ builder.WebHost.ConfigureKestrel(options =>
 {
     options.ListenAnyIP(addonPort);
     options.Listen(IPAddress.Loopback, adminPort);
+    if (mobileTls is not null) options.Listen(IPAddress.Parse(mobileTls.Address), mobileTls.Port, listen => listen.UseHttps(mobileCertificate!));
     options.Limits.MaxRequestBodySize = 16 * 1024;
 });
 builder.Services.AddRateLimiter(options =>
@@ -56,6 +64,10 @@ var uiFiles = new[] { "LibraryPanel.html", "LibraryList.html" }
 using var uiHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 foreach (var file in uiFiles) uiHash.AppendData(File.ReadAllBytes(file));
 var uiVersion = Convert.ToHexString(uiHash.GetHashAndReset())[..16];
+var scriptHashes = new[] { "LibraryPanel.html", "LibraryList.html" }
+    .SelectMany(file => Regex.Matches(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file)), @"<script>([\s\S]*?)</script>").Cast<Match>())
+    .Select(match => "'sha256-" + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(match.Groups[1].Value.Replace("\r\n", "\n")))) + "'");
+var adminCsp = "default-src 'self'; script-src 'self' " + string.Join(' ', scriptHashes) + "; style-src 'self' 'unsafe-inline'; img-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 string Panel(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file))
     .Replace("</head>", $"<meta name=\"c4k-ui-version\" content=\"{uiVersion}\"></head>");
 app.Use(async (context, next) =>
@@ -69,14 +81,32 @@ app.Use(async (context, next) =>
     var admin = path.StartsWithSegments("/admin") || path.StartsWithSegments("/list") || path == "/";
     if (admin)
     {
-        var host = context.Request.Host.Host;
-        if (context.Connection.LocalPort != adminPort || context.Connection.RemoteIpAddress is not { } ip ||
-            !IPAddress.IsLoopback(ip) || host is not ("localhost" or "127.0.0.1"))
+        var local = LocalAdmin(context);
+        var remote = mobileTls is not null && context.Connection.LocalPort == mobileTls.Port && context.Request.IsHttps
+            && context.Request.Host.Value == new Uri(mobileTls.Origin).Authority
+            && context.Connection.RemoteIpAddress is { } remoteIp && MobileTls.PrivateAddress(remoteIp);
+        if (!local && !remote)
         { context.Response.StatusCode = 404; return; }
         context.Response.Headers["X-C4K-UI-Version"] = uiVersion;
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+        context.Response.Headers["X-Frame-Options"] = "DENY";
+        context.Response.Headers["Content-Security-Policy"] = adminCsp;
         if (path.StartsWithSegments("/admin/api"))
         {
             if (context.Request.Headers["X-C4K-Admin"] != "1") { context.Response.StatusCode = 403; return; }
+            var origin = context.Request.Headers.Origin.ToString();
+            var expectedOrigin = remote ? mobileTls!.Origin : $"http://{context.Request.Host}";
+            if ((origin.Length > 0 || remote && context.Request.Method != "GET") && origin != expectedOrigin)
+            { context.Response.StatusCode = 403; return; }
+            if (path.StartsWithSegments("/admin/api/mobile") && !local) { context.Response.StatusCode = 403; return; }
+            if (remote && path != "/admin/api/session/pair")
+            {
+                var session = mobile.Authenticate(context.Request.Cookies[MobileAccess.Cookie]);
+                if (session is null) { context.Response.StatusCode = 401; return; }
+                context.Items["mobile-session"] = session;
+                if (context.Request.Method != "GET" && !MobileAccess.ValidCsrf(session, context.Request.Headers["X-C4K-CSRF"].ToString()))
+                { context.Response.StatusCode = 403; return; }
+            }
             var clientVersion = context.Request.Headers["X-C4K-UI-Version"].ToString();
             if (context.Request.Method != "GET" && clientVersion.Length > 0 && clientVersion != uiVersion)
             {
@@ -84,8 +114,6 @@ app.Use(async (context, next) =>
                 await context.Response.WriteAsJsonAsync(new { error = "Atualize o aplicativo antes de continuar." });
                 return;
             }
-            var origin = context.Request.Headers.Origin.ToString();
-            if (origin.Length > 0 && origin != $"http://{context.Request.Host}") { context.Response.StatusCode = 403; return; }
         }
     }
     else if (context.Connection.LocalPort != addonPort) { context.Response.StatusCode = 404; return; }
@@ -120,6 +148,39 @@ app.MapGet("/admin/pwa/manifest.webmanifest", () => Results.File(Path.Combine(Ap
 app.MapGet("/admin/pwa/install.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "install.js"), "text/javascript"));
 app.MapGet("/admin/pwa/app.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "app.js"), "text/javascript"));
 app.MapGet("/admin/pwa/app.css", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "app.css"), "text/css"));
+app.MapGet("/admin/pwa/mobile.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "mobile.js"), "text/javascript"));
+app.MapGet("/admin/pwa/pair.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "pair.js"), "text/javascript"));
+app.MapGet("/admin/pair", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "pair.html"), "text/html; charset=utf-8"));
+app.MapGet("/mobile-ca.crt", () => mobileTls is null ? Results.NotFound() : Results.File(mobileTls.RootCertificate(), "application/x-x509-ca-cert", "C4K-Mobile-Root-CA.crt"));
+app.MapGet("/admin/api/mobile", () => new
+{
+    enabled = mobileTls is not null, origin = mobileTls?.Origin,
+    certificateExpiresAt = mobileCertificate?.NotAfter.ToUniversalTime(),
+    caUrl = mobileTls is null ? null : publicUrl + "/mobile-ca.crt",
+    caSha256 = mobileTls is null ? null : Convert.ToHexString(SHA256.HashData(mobileTls.RootCertificate())),
+    devices = mobile.Devices()
+});
+app.MapPost("/admin/api/mobile/invite", () => mobileTls is null ? Results.Conflict(new { error = "Configure o HTTPS móvel primeiro." }) : Results.Ok(mobile.Invite()));
+app.MapDelete("/admin/api/mobile/devices/{id}", (string id) => { mobile.Revoke(id); return Results.Ok(new { ok = true }); });
+app.MapDelete("/admin/api/mobile/devices", () => { mobile.Revoke(null); return Results.Ok(new { ok = true }); });
+app.MapGet("/admin/api/session", (HttpContext context) => context.Items["mobile-session"] is MobileSession session
+    ? Results.Ok(new { local = false, csrf = session.Csrf, expiresAt = session.ExpiresAt })
+    : Results.Ok(new { local = true }));
+app.MapPost("/admin/api/session/pair", (HttpContext context, MobilePairInput input) =>
+{
+    if (LocalAdmin(context)) return Results.NotFound();
+    var paired = mobile.Pair(input.Code, input.Name);
+    if (paired is null) return Results.BadRequest(new { error = "Código inválido, expirado ou limite de tentativas atingido. Gere outro código no PC." });
+    context.Response.Cookies.Append(MobileAccess.Cookie, paired.Value.Token, new CookieOptions
+    { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", Expires = paired.Value.Session.ExpiresAt, IsEssential = true });
+    return Results.Ok(new { ok = true });
+});
+app.MapPost("/admin/api/session/logout", (HttpContext context) =>
+{
+    if (context.Items["mobile-session"] is MobileSession session) mobile.Revoke(session.Id);
+    context.Response.Cookies.Delete(MobileAccess.Cookie, new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
+    return Results.Ok(new { ok = true });
+});
 app.MapGet("/admin/pwa/icon-{size:int}.png", (int size) => size is 192 or 512
     ? Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", $"icon-{size}.png"), "image/png")
     : Results.NotFound());

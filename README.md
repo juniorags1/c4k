@@ -182,7 +182,7 @@ Disabling downloads does not disable cleanup. To keep a scheduled item, mark it 
 
 The TV manifest has the form `http://PC-LAN-IP:48240/PRIVATE-CODE/manifest.json`. Copy the actual URL from the dashboard rather than constructing it yourself.
 
-Allow C4K through Windows Firewall only on the private home network. C4K does not configure the firewall or router automatically. Do not forward these ports to the internet. LAN traffic uses HTTP and is not encrypted; no certificate or tunnel is required for this setup.
+Allow C4K through Windows Firewall only on the private home network. Do not forward these ports to the internet. Addon/media traffic uses HTTP and is not encrypted; no certificate or tunnel is required for Stremio. The optional mobile administration listener uses HTTPS on port `48243`, pairing and revocable sessions. It is disabled until explicitly configured; see [Android mobile access](docs/MOBILE-ACCESS.md) for certificate trust, setup, renewal and device management. The mobile setup script can optionally create a Private/LocalSubnet firewall rule; it never configures the router.
 
 ### Environment overrides
 

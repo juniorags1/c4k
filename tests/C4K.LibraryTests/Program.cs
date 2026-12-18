@@ -13,6 +13,7 @@ void Check(bool condition, string description)
     checks++;
 }
 
+MobileAccessChecks.Run(directory, Check);
 // Banco no formato da versão 0.1: garante migração aditiva de uma instalação existente.
 using (var old = new SqliteConnection($"Data Source={Path.Combine(directory, "c4k.db")}"))
 {

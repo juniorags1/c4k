@@ -11,7 +11,7 @@
 <button id="refresh" type="button">Atualizar biblioteca</button><p id="message" class="message" role="status"></p><p id="result-count" class="hint"></p><div id="library" aria-busy="true"></div>
 <p class="hint">Apagar um vídeo exclui o arquivo físico de done e retira o item do catálogo. Não apaga pastas inteiras nem outros arquivos do pacote. Arquivos em uso, compartilhados ou vinculados a tarefas externas do qBittorrent podem bloquear a exclusão.</p></section>
 <section><details><summary>Cadastrar vídeo já completo em done</summary><form id="local"><label>Caminho completo<input name="sourcePath" required placeholder="C:\media\done\filme.mp4" autocomplete="off"></label><label>Título<input name="title" required maxlength="200"></label><div class="row"><label>Tipo<select name="type"><option value="movie">Filme</option><option value="series">Episódio</option></select></label><label>ID IMDb (opcional)<input name="metaId" placeholder="tt1234567"></label><label>Temporada<input name="season" type="number" min="0" max="9999" value="1"></label><label>Episódio<input name="episode" type="number" min="1" max="9999" value="1"></label></div><label class="check"><input type="checkbox" required>Confirmo que o vídeo já está completo.</label><button id="register">Cadastrar sem copiar</button></form><p id="local-message" class="message" role="status"></p></details></section>
-<script src="/admin/pwa/app.js"></script>
+<script src="/admin/pwa/mobile.js"></script><script src="/admin/pwa/app.js"></script>
 <script>
 const $=id=>document.getElementById(id),headers={'X-C4K-Admin':'1'};let items=[],loading=false,deleting=false,lastPayload='';
 const api=(...args)=>window.c4kApi(...args);
