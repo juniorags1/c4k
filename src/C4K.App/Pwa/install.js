@@ -1,7 +1,8 @@
 (() => {
   let prompt;
-  const section = document.createElement('section');
-  const title = document.createElement('h2');
+  const section = document.createElement('details');
+  section.className = 'install-help';
+  const title = document.createElement('summary');
   title.textContent = 'C4K como aplicativo';
   const hint = document.createElement('p');
   hint.textContent = 'No Edge ou Chrome deste PC, use o menu do navegador e escolha instalar este site como aplicativo. Abra sempre pelo mesmo endereço (localhost ou 127.0.0.1). O servidor C4K precisa estar em execução.';

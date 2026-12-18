@@ -71,7 +71,7 @@ try {
         $panel = Request 'GET' "$admin$page"
         Check ($panel.Body.Contains('rel="manifest"') -and $panel.Body.Contains('/admin/pwa/install.js')) "PWA integration $page"
     }
-    foreach ($asset in @('manifest.webmanifest', 'install.js', 'icon-192.png', 'icon-512.png')) {
+    foreach ($asset in @('manifest.webmanifest', 'install.js', 'app.js', 'app.css', 'icon-192.png', 'icon-512.png')) {
         Check ((Request 'GET' "$admin/admin/pwa/$asset").Status -eq 200) "PWA local asset $asset"
         Check ((Request 'GET' "$addon/admin/pwa/$asset").Status -eq 404) "PWA LAN isolation $asset"
     }

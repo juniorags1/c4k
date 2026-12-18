@@ -105,6 +105,8 @@ Usuário confirmou reprodução básica na TCL. Duração, seek, áudio/legendas
 
 | 261218-gwv | Persistir plano PWA e implementar instalação local no PC | 2026-12-18 | ver histórico Git | [pwa](./quick/261218-gwv-persistir-plano-pwa-e-implementar-instal/) |
 
+| 261218-mgo | PWA etapa 2: interface responsiva e conexão; publicada | 2026-12-18 | ver histórico Git | [pwa-etapa2](./quick/261218-mgo-pwa-etapa-2-interface-responsiva-navegac/) |
+
 ## Session Continuity
 
 Last session: 2026-11-25T19:07:38.244Z

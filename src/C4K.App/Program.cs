@@ -96,6 +96,8 @@ app.MapGet("/", () => Results.Redirect("/admin/"));
 app.MapGet("/admin/", () => Results.Content(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "LibraryPanel.html")), "text/html; charset=utf-8"));
 app.MapGet("/admin/pwa/manifest.webmanifest", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "manifest.webmanifest"), "application/manifest+json"));
 app.MapGet("/admin/pwa/install.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "install.js"), "text/javascript"));
+app.MapGet("/admin/pwa/app.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "app.js"), "text/javascript"));
+app.MapGet("/admin/pwa/app.css", () => Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", "app.css"), "text/css"));
 app.MapGet("/admin/pwa/icon-{size:int}.png", (int size) => size is 192 or 512
     ? Results.File(Path.Combine(AppContext.BaseDirectory, "Pwa", $"icon-{size}.png"), "image/png")
     : Results.NotFound());
