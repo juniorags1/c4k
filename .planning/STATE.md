@@ -4,10 +4,10 @@ current_phase: 3
 current_phase_name: Preparar episódios a partir de fontes
 status: in_progress
 stopped_at: PWA móvel publicada; aguarda confiança TLS e instalação no Android físico
-last_updated: "2026-12-18T20:20:00Z"
+last_updated: "2026-12-20T15:55:42.630Z"
 last_activity: 2026-12-18
 last_activity_desc: biblioteca local 0.2 entregue; 65 checks HTTP e 7 de recuperação aprovados.
-state_head: be4414de083db2cdf33b80f7efb9032fcb38926b
+state_head: 5f417630e973aeb0a26afbafd106eac7ec0f7dae
 progress:
   total_phases: 6
   completed_phases: 0
@@ -110,6 +110,7 @@ Usuário confirmou reprodução básica na TCL. Duração, seek, áudio/legendas
 | 261218-nf9 | PWA etapa 3: cache e atualização controlada; publicada | 2026-12-18 | ver histórico Git | [pwa-etapa3](./quick/261218-nf9-pwa-etapa-3-cache-da-interface-e-atualiz/) |
 
 | 261218-nmk | PWA etapa 4: HTTPS e sessões LAN publicados; UAT Android pendente | 2026-12-18 | ver histórico Git | [pwa-etapa4](./quick/261218-nmk-pwa-etapa-4-acesso-lan-com-https-pareame/) |
+| 18 | Commit das alterações de lockfile Windows x64 e configuração do VS Code | 2026-12-20 | 5f41763 | — |
 
 ## Session Continuity
 
