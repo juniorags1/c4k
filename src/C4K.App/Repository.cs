@@ -79,6 +79,8 @@ public sealed partial class Repository
             ObservePlaybackStarted(db, transaction, id);
         if (resource == "library" && action is "watched" or "unwatched")
             ObserveCleanup(db, transaction, type, id, action, videos);
+        if (resource == "player" && action is "pause" or "stop" && PlaybackCompleted(time, duration))
+            ObserveCleanup(db, transaction, type, id, "watched", null);
         transaction.Commit();
     }
 

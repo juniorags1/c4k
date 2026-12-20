@@ -78,3 +78,14 @@ Check ((Request 'POST' "$admin/admin/api/downloads/cancel" @{id='movie:tt7654321
 Check ((Request 'POST' "$admin/admin/api/downloads/cancel" @{id='unknown'} $auth).Status -eq 404) 'Cancelar tarefa inexistente retorna 404'
 Check ((Request 'POST' "$admin/admin/api/downloads/cancel" @{id='movie:tt7654321'} $auth).Status -eq 409) 'Cancelar rejeita tarefa ativa'
 Check ($main.Body.Contains("n('button','Cancelar')") -and $main.Body.Contains("api('downloads/cancel'")) 'Painel apresenta Cancelar para downloads com falha'
+
+$below=[Uri]::EscapeDataString('action=pause&currentTime=899&duration=1000')
+Check ((Request 'GET' "$cleanupPrefix/player/movie/tt7654321/$below.json").Status -eq 200) 'Pause abaixo de 90% aceito'
+$cleanStatus=(Request 'GET' "$admin/admin/api/status" $null $auth).Body | ConvertFrom-Json
+Check (@($cleanStatus.cleanup | Where-Object videoId -eq 'tt7654321').Count -eq 0) '89,9% não agenda limpeza'
+$complete=[Uri]::EscapeDataString('action=stop&currentTime=900&duration=1000')
+Check ((Request 'GET' "$cleanupPrefix/player/movie/tt7654321/$complete.json").Status -eq 200) 'Stop em 90% aceito'
+$cleanStatus=(Request 'GET' "$admin/admin/api/status" $null $auth).Body | ConvertFrom-Json
+Check (@($cleanStatus.cleanup | Where-Object videoId -eq 'tt7654321').Count -eq 1) '90% agenda limpeza via HTTP'
+Check ((Request 'GET' "$admin/admin/api/media/unknown/delete-preview").Status -eq 403) 'Prévia exige autenticação'
+Check ((Request 'GET' "$admin/admin/api/media/unknown/delete-preview" $null $auth).Status -eq 404) 'Prévia de item ausente retorna 404'

@@ -148,53 +148,94 @@ foreach (var fixture in new[] { ("movie", "tt1111111", "movie.mp4"), ("series", 
     await File.WriteAllBytesAsync(Path.Combine(cleanRoot, fixture.Item3), [1,2,3,4]);
     cleanRepo.Register(new(fixture.Item2, fixture.Item1, fixture.Item2.Split(':')[0], fixture.Item2, "Fixture", fixture.Item3, null, null));
 }
-cleanRepo.Record("library", "movie", "tt1111111", "watched", null, null, null);
-cleanRepo.Record("library", "series", "tt2222222", "watched", null, null, "tt2222222:1:1");
-var movieCleanup = cleanRepo.CleanupEntries().Single(e => e.Type == "movie");
-Check(movieCleanup.DeleteAfter - movieCleanup.WatchedAt == TimeSpan.FromDays(3), "Prazo exato de 72 horas");
-cleanRepo.Record("library", "movie", "tt1111111", "watched", null, null, null);
-Check(cleanRepo.CleanupEntries().Single(e => e.Type == "movie").DeleteAfter == movieCleanup.DeleteAfter, "Watched duplicado não adia limpeza");
-cleanRepo.Record("library", "series", "tt2222222", "watched", null, null, null);
-cleanRepo.Record("library", "series", "tt2222222", "watched", null, null, "tt9999999:1:1");
-Check(cleanRepo.CleanupEntries().Count == 2, "Série genérica ou episódio de outra série não agenda exclusão");
-Check(new Repository(cleanDir).CleanupEntries().Count == 2, "Agendamento persiste após reinício");
-await cleaner.RunCleanup(movieCleanup.DeleteAfter.AddSeconds(-1), CancellationToken.None);
-Check(cleanRepo.Media().Count == 3, "Nada apagado antes do prazo");
-cleanRepo.Record("library", "movie", "tt1111111", "unwatched", null, null, null);
-await cleaner.RunCleanup(movieCleanup.DeleteAfter.AddMinutes(1), CancellationToken.None);
-Check(cleanRepo.Media().Select(m => m.VideoId).Order().SequenceEqual(new[] { "tt1111111", "tt2222222:1:2" }), "Limpeza apaga só episódio vencido e preserva unwatched e não assistido");
-Check(!File.Exists(Path.Combine(cleanRoot, "episode.mp4")) && File.Exists(Path.Combine(cleanRoot, "movie.mp4")), "Limpeza remove arquivo físico com downloads automáticos desativados");
-Check(cleanRepo.CleanupEntries().Single().Completed, "Conclusão persistida sem republicar limpeza");
-cleanRepo.Record("library", "movie", "tt1111111", "watched", null, null, null);
-var movieAgain = cleanRepo.CleanupEntries().Single(e => e.Type == "movie");
-using (File.Open(Path.Combine(cleanRoot, "movie.mp4"), FileMode.Open, FileAccess.Read, FileShare.None))
-    await cleaner.RunCleanup(movieAgain.DeleteAfter, CancellationToken.None);
-Check(cleanRepo.CleanupEntries().Single(e => e.Type == "movie") is { Completed:false, Error:not null } && cleanRepo.Media().Count == 2,
-    "Arquivo ocupado preservado com falha e nova tentativa persistidas");
-await cleaner.RunCleanup(movieAgain.DeleteAfter.AddHours(1), CancellationToken.None);
-Check(cleanRepo.Media().Single().VideoId == "tt2222222:1:2", "Nova tentativa limpa após liberar arquivo");
-await cleaner.RunCleanup(movieAgain.DeleteAfter.AddDays(1), CancellationToken.None);
-Check(File.Exists(Path.Combine(cleanRoot, "keep.mp4")), "Execução repetida preserva arquivo não assistido");
-var sharedDir = Path.Combine(directory, "cleanup-shared"); Directory.CreateDirectory(sharedDir);
-var sharedRepo = new Repository(sharedDir);
-foreach (var pair in new[] { ("tt3333333:1:1", "video.mp4"), ("tt3333333:1:2", "other.mp4") })
+Check(!Repository.PlaybackCompleted(899,1000) && Repository.PlaybackCompleted(900,1000) && !Repository.PlaybackCompleted(1,0) && !Repository.PlaybackCompleted(1001,1000), "Conclus?o exige 90%, dura??o v?lida e posi??o dentro do v?deo");
+cleanRepo.Record("player","movie","tt1111111","start",950,1000,null);
+Check(cleanRepo.CleanupEntries().Count==0,"Start n?o presume conclus?o");
+cleanRepo.Record("player","movie","tt1111111","pause",900,1000,null);
+var movieCleanup=cleanRepo.CleanupEntries().Single();
+Check(movieCleanup.DeleteAfter-movieCleanup.WatchedAt==TimeSpan.FromHours(72),"90% agenda 72h");
+cleanRepo.Record("player","movie","tt1111111","stop",950,1000,null);
+Check(cleanRepo.CleanupEntries().Single().DeleteAfter==movieCleanup.DeleteAfter,"Duplicatas n?o adiam prazo");
+cleanRepo.Record("library","movie","tt1111111","unwatched",null,null,null);
+Check(cleanRepo.CleanupEntries().Count==0,"Unwatched cancela filme");
+cleanRepo.Record("library","series","tt2222222","watched",null,null,"tt2222222:1:1");
+Check(cleanRepo.CleanupEntries().Count==0,"Epis?dio individual n?o agenda temporada");
+using var seasonMeta=JsonDocument.Parse("""{"meta":{"id":"tt2222222","status":"Ended","videos":[{"id":"tt2222222:1:1","released":"2020-01-01"},{"id":"tt2222222:1:2","released":"2020-01-02"}]}}""");
+cleanRepo.ApplySeasonMetadata("tt2222222",seasonMeta.RootElement,DateTimeOffset.UtcNow);
+Check(cleanRepo.CleanupEntries().Count==0,"Maior epis?dio local n?o substitui ?ltimo dos metadados");
+cleanRepo.Record("player","series","tt2222222:1:2","stop",900,1000,null);
+cleanRepo.ApplySeasonMetadata("tt2222222",seasonMeta.RootElement,DateTimeOffset.UtcNow);
+Check(cleanRepo.CleanupEntries().Count==2,"?ltimo epis?dio agenda temporada inteira");
+cleanRepo.Record("library","series","tt2222222","unwatched",null,null,"tt2222222:1:1");
+cleanRepo.ApplySeasonMetadata("tt2222222",seasonMeta.RootElement,DateTimeOffset.UtcNow);
+Check(cleanRepo.CleanupEntries().Count==0,"Unwatched cancela temporada e impede reagendamento");
+cleanRepo.Record("library","series","tt2222222","watched",null,null,"tt2222222:1:1");
+cleanRepo.ApplySeasonMetadata("tt2222222",seasonMeta.RootElement,DateTimeOffset.UtcNow);
+var seasonDue=cleanRepo.CleanupEntries().Max(e=>e.DeleteAfter);
+using(var busy=File.Open(Path.Combine(cleanRoot,"keep.mp4"),FileMode.Open,FileAccess.Read,FileShare.None))
+    await cleaner.RunCleanup(seasonDue,CancellationToken.None);
+Check(cleanRepo.Media().Count==3 && File.Exists(Path.Combine(cleanRoot,"episode.mp4")),"Grupo bloqueado ? validado antes de apagar primeiro arquivo");
+await cleaner.RunCleanup(seasonDue.AddHours(2),CancellationToken.None);
+Check(cleanRepo.Media().Count==1 && cleanRepo.CleanupEntries().All(e=>e.Completed),"Retry remove temporada como grupo");
+cleanRepo.Record("library","movie","tt9999999","watched",null,null,null);
+await cleaner.RunCleanup(DateTimeOffset.UtcNow.AddDays(4),CancellationToken.None);
+Check(cleanRepo.CleanupEntries().Single(e=>e.VideoId=="tt9999999").Completed,"Entrada ?rf? ? encerrada");
+var recoverDir=Path.Combine(directory,"recover");Directory.CreateDirectory(recoverDir);var recovery=new Repository(recoverDir);
+recovery.Record("player","movie","tt30825738","stop",950,1000,null);
+recovery.Record("player","movie","tt5555555","stop",950,1000,null);
+recovery.Record("library","movie","tt5555555","unwatched",null,null,null);
+recovery.RecoverWatchedHistory();
+var recovered=recovery.CleanupEntries().Single();recovery.RecoverWatchedHistory();
+Check(recovered.VideoId=="tt30825738" && recovered.DeleteAfter>DateTimeOffset.UtcNow.AddHours(71) && recovery.CleanupEntries().Count==1,"Recupera??o ?nica respeita unwatched e concede novo prazo");
+var sharedDir=Path.Combine(directory,"cleanup-shared");Directory.CreateDirectory(sharedDir);var sharedRepo=new Repository(sharedDir);
+foreach(var pair in new[]{("tt3333333:1:1","video.mp4"),("tt3333333:1:2","other.mp4")})
 {
-    await File.WriteAllBytesAsync(Path.Combine(sharedDir, pair.Item2), [1,2,3,4]);
-    sharedRepo.Register(new(pair.Item1, "series", "tt3333333", pair.Item1, "Fixture", pair.Item2, 1, 1));
-    var pending = sharedRepo.QueueDownload(new("series", pair.Item1));
-    sharedRepo.SaveDownload(pending with { Hash = hash, State = "Ready" });
+    await File.WriteAllBytesAsync(Path.Combine(sharedDir,pair.Item2),[1,2,3,4]);
+    sharedRepo.Register(new(pair.Item1,"series","tt3333333",pair.Item1,"Fixture",pair.Item2,1,int.Parse(pair.Item1.Split(':')[2])));
+    var sharedJob=sharedRepo.QueueDownload(new("series",pair.Item1));sharedRepo.SaveDownload(sharedJob with{Hash=hash,State="Ready"});
 }
-sharedRepo.Record("library", "series", "tt3333333", "watched", null, null, "tt3333333:1:1");
-var sharedDue = sharedRepo.CleanupEntries().Single().DeleteAfter;
-var cleanupSharedHandler = new QbitFixture(sharedDir, hash) { Adds = 1, Complete = true };
-using var sharedCleaner = new DownloadWorker(sharedRepo, new MediaFiles(sharedDir), new AutomationSettings(sharedDir),
-    () => new QbitClient("http://127.0.0.1:8082", cleanupSharedHandler));
-await sharedCleaner.RunCleanup(sharedDue, CancellationToken.None);
-Check(sharedRepo.Media().Count == 2 && !cleanupSharedHandler.Commands.Any(c => c.Contains("/delete")), "Pacote preservado enquanto outro episódio não foi assistido");
-sharedRepo.Record("library", "series", "tt3333333", "watched", null, null, "tt3333333:1:2");
-await sharedCleaner.RunCleanup(sharedDue.AddHours(2), CancellationToken.None);
-Check(sharedRepo.Media().Count == 0 && cleanupSharedHandler.Commands.Count(c => c.Contains("/delete")) == 1 &&
-    cleanupSharedHandler.Commands.Any(c => c.Contains("deleteFiles=false")), "Pacote vencido remove tarefa uma vez e apaga apenas vídeos assistidos");
+var sharedHandlerCleanup=new QbitFixture(sharedDir,hash){Adds=1,Complete=true};
+using var sharedCleaner=new DownloadWorker(sharedRepo,new MediaFiles(sharedDir),new AutomationSettings(sharedDir),()=>new QbitClient("http://127.0.0.1:8082",sharedHandlerCleanup));
+var singlePreview=await sharedCleaner.PreviewDelete("tt3333333:1:1",false,CancellationToken.None);
+Check(singlePreview!.Blockers.Any(b=>b.Contains("tt3333333:1:2")),"Pr?via identifica epis?dio que compartilha torrent");
+var fullPreview=await sharedCleaner.PreviewDelete("tt3333333:1:1",true,CancellationToken.None);
+Check(fullPreview!.Items.Length==2 && fullPreview.Blockers.Length==0,"Pr?via da temporada inclui grupo inteiro");
+var lockedGroup=false;
+using(var locked=File.Open(Path.Combine(sharedDir,"other.mp4"),FileMode.Open,FileAccess.Read,FileShare.None))
+    try{await sharedCleaner.Delete("tt3333333:1:1",CancellationToken.None,true,fullPreview.Token);}catch(IOException){lockedGroup=true;}
+Check(lockedGroup && sharedRepo.Media().Count==2 && !sharedHandlerCleanup.Commands.Any(c=>c.Contains("/delete")),"Locked group is preserved before torrent removal");
+Check(sharedHandlerCleanup.Commands.Any(c=>c.Contains("/stop")) && sharedHandlerCleanup.Commands.Any(c=>c.Contains("/start")),"Preflight failure restores running torrent");
+Check(await sharedCleaner.Delete("tt3333333:1:1",CancellationToken.None,true,fullPreview.Token),"Exclus?o manual da temporada");
+Check(sharedRepo.Media().Count==0 && sharedHandlerCleanup.Commands.Count(c=>c.Contains("/delete"))==1,"Torrent removido uma ?nica vez mantendo outros arquivos");
+// A managed torrent can be resolved by its exact path even with no persisted download job.
+sharedRepo.Register(new("lost-job","movie","tt6666666","tt6666666","Fixture","video.mp4",null,null));
+await File.WriteAllBytesAsync(Path.Combine(sharedDir,"video.mp4"),[1,2,3,4]);sharedHandlerCleanup.Adds=1;
+Check(await sharedCleaner.Delete("lost-job",CancellationToken.None),"V?nculo C4K ausente recuperado pelo caminho real");
+sharedRepo.Register(new("missing","movie","tt7777777","tt7777777","Missing","absent.mp4",null,null));
+Check(await sharedCleaner.Delete("missing",CancellationToken.None),"Cadastro de arquivo ausente pode ser removido");
+sharedRepo.Register(new("external","movie","tt8888888","tt8888888","External","video.mp4",null,null));
+await File.WriteAllBytesAsync(Path.Combine(sharedDir,"video.mp4"),[1,2,3,4]);sharedHandlerCleanup.Adds=1;sharedHandlerCleanup.External=true;
+var externalPreview=await sharedCleaner.PreviewDelete("external",false,CancellationToken.None);
+Check(externalPreview!.ExternalTasks.Length==1,"Pr?via informa tarefa externa e todos os arquivos preservados");
+var externalBlocked=false;try{await sharedCleaner.Delete("external",CancellationToken.None);}catch(InvalidOperationException){externalBlocked=true;}
+Check(externalBlocked && File.Exists(Path.Combine(sharedDir,"video.mp4")),"Tarefa externa exige confirma??o expl?cita");
+var staleBlocked=false;try{await sharedCleaner.Delete("external",CancellationToken.None,false,"old-preview",true);}catch(InvalidOperationException){staleBlocked=true;}
+Check(staleBlocked,"Pr?via antiga n?o autoriza exclus?o");
+Check(await sharedCleaner.Delete("external",CancellationToken.None,false,externalPreview.Token,true),"Confirma??o da pr?via autoriza tarefa externa mantendo demais arquivos");
+var airingDir=Path.Combine(directory,"airing");Directory.CreateDirectory(airingDir);var airing=new Repository(airingDir);
+airing.Register(new("airing","series","tt2222222","tt2222222:1:2","Airing","video.mp4",1,2));
+airing.Record("library","series","tt2222222","watched",null,null,"tt2222222:1:2");
+using(var airingJson=JsonDocument.Parse(seasonMeta.RootElement.GetRawText().Replace("Ended","Returning Series")))
+    airing.ApplySeasonMetadata("tt2222222",airingJson.RootElement,DateTimeOffset.UtcNow);
+Check(airing.CleanupEntries().Count==0,"Temporada em lan?amento sem limite confirmado n?o agenda exclus?o");
+using(var futureJson=JsonDocument.Parse(seasonMeta.RootElement.GetRawText().Replace("2020-01-02","2099-01-02")))
+    airing.ApplySeasonMetadata("tt2222222",futureJson.RootElement,DateTimeOffset.UtcNow);
+Check(airing.CleanupEntries().Count==0,"Epis?dios futuros impedem exclus?o da temporada");
+sharedRepo.Register(new("s1","series","tt9999998","tt9999998:1:1","S1","video.mp4",1,1));
+sharedRepo.Register(new("s2","series","tt9999998","tt9999998:2:1","S2","other.mp4",2,1));
+await File.WriteAllBytesAsync(Path.Combine(sharedDir,"video.mp4"),[1,2,3,4]);sharedHandlerCleanup.Adds=1;sharedHandlerCleanup.External=false;
+var crossSeason=await sharedCleaner.PreviewDelete("s1",true,CancellationToken.None);
+Check(crossSeason!.Blockers.Any(b=>b.Contains("tt9999998:2:1")),"Torrent com v?rias temporadas protege temporada fora da sele??o");
 foreach (var modern in new[] { true, false })
 {
     using var authClient = new QbitClient("http://127.0.0.1:8082", new AuthenticationFixture(modern));
@@ -316,14 +357,14 @@ sealed class AuthenticationFixture(bool modern, bool fail = false) : HttpMessage
 
 sealed class QbitFixture(string root, string hash) : HttpMessageHandler
 {
-    public int Adds; public string AddBody = ""; public bool Complete; public bool Moving;
+    public int Adds; public string AddBody = ""; public bool Complete; public bool Moving; public bool External;
     public List<string> Commands = [];
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
         if (request.Method == HttpMethod.Post) { Commands.Add(path+"?"+body); if(path.EndsWith("/add")){Adds++;AddBody=body;} if(path.EndsWith("/delete")) Adds=0; return Response("Ok."); }
-        if (path.EndsWith("/info")) return Response(JsonSerializer.Serialize(Adds==0 ? Array.Empty<object>() : new object[] {new { hash, tags="C4K", save_path=root, state=Moving?"moving":"stalledUP", amount_left=Complete?0:4 }}));
+        if (path.EndsWith("/info")) return Response(JsonSerializer.Serialize(Adds==0 ? Array.Empty<object>() : new object[] {new { hash, tags=External?"":"C4K", save_path=root, state=Moving?"moving":"stalledUP", amount_left=Complete?0:4 }}));
         if (path.EndsWith("/files")) return Response(JsonSerializer.Serialize(new[] {
             new { index=0,name="other.mp4",progress=0.0,size=4 },new { index=1,name="video.mp4",progress=Complete?1.0:0.5,size=4 } }));
         return Response("v5.3.0");

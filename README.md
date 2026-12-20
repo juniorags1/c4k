@@ -108,7 +108,7 @@ Episode order and release dates come from Cinemeta. Future or missing release da
 
 Repeated events do not duplicate download jobs or move known series progress backward. When a watched event contains multiple episodes, preloading uses the latest regular episode in that batch. A series-level watched event without episode IDs cannot identify where you stopped. Season-zero specials do not anchor preloading.
 
-C4K only reacts to events the Stremio client actually sends. Check the dashboard's received events when diagnosing automation. Existing Stremio library contents and old watched history are not imported automatically.
+C4K only reacts to events the Stremio client actually sends. Check the dashboard's received events when diagnosing automation. Existing Stremio library contents are not imported automatically. Previously received completion events are recovered once for cleanup, with a fresh 72-hour deadline.
 
 ### Source selection and manual requests
 
@@ -158,14 +158,14 @@ A working qBittorrent connection is required to check ownership. Files in use, e
 
 ## Automatic cleanup
 
-**A new individual movie or episode `watched` event schedules physical deletion after 72 hours.** This runs even when automatic downloads are disabled.
+**Movies are scheduled for deletion 72 hours after `watched`, or a player `pause`/`stop` at 90% or more of a valid duration.** Duplicate events do not postpone deletion. Player `start` alone does not count as completion.
 
-- The deadline starts when C4K receives the first watched event. Duplicate events do not postpone it.
-- Marking the item as `unwatched` cancels its pending cleanup. A later watched event starts a new deadline.
-- Schedules survive restarts. If the PC is off at the deadline, cleanup runs when C4K is available again.
-- The dashboard shows pending deadlines and errors. Failed cleanup is retried after one hour.
-- Files in use and files belonging to external torrents are preserved. Shared torrent packages wait until the other managed items are ready and their deadlines have elapsed.
-- Old watched history is not processed retroactively. A generic series-level mark without episode IDs does not schedule deletion of the entire series.
+- Series cleanup waits for completion of the last episode and a confirmed season boundary: metadata must show a later season or an ended series, with all episodes of the season released. All locally registered episodes in that season then receive the same 72-hour deadline. Unknown or airing seasons wait for metadata, refreshed hourly.
+- Marking any episode `unwatched` cancels cleanup of its entire season. Rewatching that episode removes the cancellation; season completion must still be satisfied.
+- A one-time migration recovers previously received events in order, honoring later `unwatched` events, with a fresh 72-hour deadline. It replaces old individual episode schedules. It cannot recover events Stremio never sent.
+- Deletion validates the whole group. Shared torrents protect other catalog items and active download jobs outside the selection. The task is removed once with `deleteFiles=false`; only selected registered videos and unshared subtitles are deleted. Stopped torrents are resumed if preflight fails.
+- The library shows watched state and scheduled deadlines. Its **Apagar temporada** action previews all selected files. External qBittorrent tasks require explicit confirmation in the manual preview and are never detached automatically. Exact file paths identify C4K-tagged torrents even when the download record is missing.
+- Missing files can be removed from the catalog. Orphan cleanup entries are closed instead of retried forever. Other failures remain visible and retry after an hour. The PC must be awake.
 
 Disabling downloads does not disable cleanup. To keep a scheduled item, mark it as unwatched before its deadline and check that C4K received the event.
 

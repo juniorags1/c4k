@@ -187,12 +187,15 @@ app.MapGet("/admin/pwa/icon-{size:int}.png", (int size) => size is 192 or 512
 app.MapGet("/list", () => Results.Content(Panel("LibraryList.html"), "text/html; charset=utf-8"));
 app.MapGet("/admin/api/library", () =>
 {
+    var watched=repository.WatchedVideos();
+    var cleanup=repository.CleanupEntries();
     var items = repository.Media().Select(m =>
     {
         long? size = null;
         try { var path = files.Resolve(m.FileName); if (path is not null) size = new FileInfo(path).Length; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return new { m.Id, m.Type, m.MetaId, m.VideoId, m.Title, m.FileName, m.Season, m.Episode,
+            watched=watched.Contains(m.VideoId), deleteAfter=cleanup.FirstOrDefault(e=>e.VideoId==m.VideoId && !e.Completed)?.DeleteAfter,
             sizeBytes = size, available = size is not null, poster = MediaNames.Poster(m.MetaId) };
     }).ToArray();
     return Results.Ok(new { mediaRoot = files.Root, items,
@@ -276,9 +279,14 @@ app.MapPost("/admin/api/imports/{id}/retry", (string id) =>
     lock (libraryGate)
         return Results.Conflict(new { error = "Importações com cópia foram desativadas. Cadastre o arquivo diretamente em done." });
 });
-app.MapDelete("/admin/api/media/{id}", async (string id, CancellationToken ct) =>
+app.MapGet("/admin/api/media/{id}/delete-preview", async (string id, bool? season, CancellationToken ct) =>
 {
-    try { return await downloader.Delete(id, ct) ? Results.Ok(new { ok = true }) : Results.NotFound(); }
+    try { var preview=await downloader.PreviewDelete(id,season==true,ct); return preview is null ? Results.NotFound() : Results.Ok(preview); }
+    catch(Exception e) { return Results.Conflict(new { error=DownloadWorker.Friendly(e) }); }
+});
+app.MapDelete("/admin/api/media/{id}", async (string id, bool? season, string? token, bool? confirmExternal, CancellationToken ct) =>
+{
+    try { return await downloader.Delete(id, ct, season==true, token, confirmExternal==true) ? Results.Ok(new { ok = true }) : Results.NotFound(); }
     catch (Exception e) { return Results.Conflict(new { error = DownloadWorker.Friendly(e) }); }
 });
 app.MapPost("/admin/api/pairing/rotate", () =>
