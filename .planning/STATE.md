@@ -4,10 +4,10 @@ current_phase: 3
 current_phase_name: Preparar episódios a partir de fontes
 status: in_progress
 stopped_at: PWA móvel publicada; aguarda confiança TLS e instalação no Android físico
-last_updated: "2026-12-20T16:22:10.733Z"
+last_updated: "2026-12-22T15:07:13.654Z"
 last_activity: 2026-12-18
 last_activity_desc: biblioteca local 0.2 entregue; 65 checks HTTP e 7 de recuperação aprovados.
-state_head: fbe198d0cbd31b8263dd512206cdc4d3513460b4
+state_head: b691e1bffc379710faba90b3f10f4a9cf808b05d
 progress:
   total_phases: 6
   completed_phases: 0
@@ -113,6 +113,7 @@ Usuário confirmou reprodução básica na TCL. Duração, seek, áudio/legendas
 | 261218-nmk | PWA etapa 4: HTTPS e sessões LAN publicados; UAT Android pendente | 2026-12-18 | ver histórico Git | [pwa-etapa4](./quick/261218-nmk-pwa-etapa-4-acesso-lan-com-https-pareame/) |
 | 18 | Commit das alterações de lockfile Windows x64 e configuração do VS Code | 2026-12-20 | 5f41763 | — |
 | 261220-idr | Corrigir limpeza por conclusao >=90%, temporadas e exclusao em grupo; publicado e validado | 2026-12-20 | fbe198d | [261220-idr-corrigir-limpeza-de-assistidos-90-por-ce](./quick/261220-idr-corrigir-limpeza-de-assistidos-90-por-ce/) |
+| 19 | Ajustar exclusão na biblioteca: temporada vermelha direta e vídeo discreto | 2026-12-22 | b691e1b | — |
 
 ## Session Continuity
 
