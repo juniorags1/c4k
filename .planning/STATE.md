@@ -124,3 +124,5 @@ Resume file: None
 ### Quick task 2026-11-16: capas-addon
 
 Capas HTTPS publicadas para IMDb no catalogo e detalhes. 51 checks HTTP aprovados; manifest preservado. Catalogo real inclui Bugonia (2025) concluido, com poster, e o video local anterior. Reproducao desse novo filme na TV ainda nao confirmada. Ver quick/20261116-capas-addon/SUMMARY.md.
+
+| 261222-gn5 | Publicar interface revisada; serviço local validado | 2026-12-22 | ver histórico Git | [publicação](./quick/261222-gn5-publicar-interface-revisada-no-c4k-local/) |
