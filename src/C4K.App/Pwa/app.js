@@ -1,4 +1,8 @@
 (() => {
+  document.querySelector('.skip-link')?.addEventListener('click', event => {
+    event.preventDefault();
+    document.querySelector('main')?.focus();
+  });
   const uiVersion = document.querySelector('meta[name="c4k-ui-version"]')?.content;
   let stale = false, registration, changed = false, mutations = 0;
   const update = document.createElement('div');
@@ -70,7 +74,7 @@
   window.c4kConnection = connected => {
     banner.dataset.state = connected ? 'online' : 'offline';
     if (connected) lastUpdate = new Date().toLocaleTimeString('pt-BR');
-    status.textContent = connected ? 'Conectado ao PC · Atualizado às ' + lastUpdate
+    status.textContent = connected ? 'Conectado ao PC'
       : 'Servidor indisponível. Verifique se o C4K está em execução no PC.' + (lastUpdate ? ' Dados da última atualização às ' + lastUpdate + '.' : '');
     retry.hidden = connected;
   };

@@ -12,7 +12,8 @@
   button.textContent = 'Instalar C4K';
   button.hidden = true;
   section.append(title, hint, button);
-  document.querySelector('nav').after(section);
+  section.dataset.view = 'settings';
+  (document.querySelector('main') || document.body).append(section);
   const installed = () => {
     button.hidden = true;
     hint.textContent = 'C4K aberto como aplicativo. O servidor no PC precisa continuar em execução.';

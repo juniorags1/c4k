@@ -85,6 +85,7 @@ Usuário confirmou reprodução básica na TCL. Duração, seek, áudio/legendas
 
 | # | Description | Date | Commit | Directory |
 |---|---|---|---|---|
+| 261222-ggh | Revisar UI/UX: fila, biblioteca, configurações e pareamento | 2026-12-22 | ver histórico Git | [ui-ux](./quick/261222-ggh-revisar-e-simplificar-toda-a-interface-u/) |
 | 261201-ovv | Analisar frontend e planejar admin/biblioteca mobile e PWA Android (somente plano) | 2026-12-01 | ver histórico Git | [plano mobile PWA](./quick/261201-ovv-analisar-frontend-admin-e-biblioteca-e-c/) |
 | 20261116-tela-list | Separar gestão de biblioteca na tela /list | 2026-11-16 | ver histórico Git | [tela-list](./quick/20261116-tela-list/) |
 | 20261116-remover-https | Remover HTTPS e restaurar operação HTTP | 2026-11-16 | ver histórico Git | [remover-https](./quick/20261116-remover-https/) |

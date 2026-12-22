@@ -29,7 +29,7 @@
       // PC loopback installation links would point to the phone itself.
       const desktop = document.getElementById('desktop-manifest');
       if (desktop) {
-        desktop.closest('label').hidden = true;
+        desktop.closest('details').hidden = true;
         document.getElementById('copy-pc').hidden = true;
         document.getElementById('install').hidden = true;
       }
@@ -37,11 +37,12 @@
     }
     if (location.pathname !== '/admin/') return;
     const section = element('section'); section.dataset.view = 'settings';
-    section.append(element('h2', 'Celulares e acesso HTTPS'));
+    section.append(element('h2', 'Acesso pelo celular'));
     const info = element('p'), message = element('p'); message.setAttribute('role', 'status');
-    section.append(info, message);
+    const help = element('details'), helpTitle = element('summary', 'Como conectar um celular');
+    help.append(helpTitle, info); section.append(help, message);
     const devices = element('div');
-    document.body.append(section);
+    (document.querySelector('main') || document.body).append(section);
     const load = async () => {
       const state = await window.c4kApi('mobile');
       info.replaceChildren(); devices.replaceChildren();
